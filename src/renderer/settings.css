@@ -1,0 +1,96 @@
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  background: #1c1f26;
+  color: #d5dae3;
+}
+
+#root {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.row[hidden] {
+  display: none;
+}
+
+.row label {
+  flex: 0 0 120px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.row span {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: #8b93a1;
+  min-width: 34px;
+  text-align: right;
+}
+
+.shortcut-status {
+  color: #e58383;
+  font-size: 12px;
+  margin: -8px 0 0 132px;
+  min-height: 18px;
+}
+
+input[type="range"] {
+  flex: 1 1 auto;
+  accent-color: #f0c674;
+}
+
+input[type="text"],
+select {
+  flex: 1 1 auto;
+  background: #12141a;
+  border: 1px solid #2b303a;
+  border-radius: 6px;
+  color: #e3e7ee;
+  font-size: 13px;
+  padding: 6px 10px;
+  outline: none;
+}
+
+input[type="text"]:focus,
+select:focus {
+  border-color: #f0c674;
+}
+
+button {
+  background: #2b303a;
+  border: 1px solid #3a4150;
+  border-radius: 6px;
+  color: #e3e7ee;
+  font-size: 13px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #363c49;
+}

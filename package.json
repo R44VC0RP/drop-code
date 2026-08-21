@@ -1,0 +1,59 @@
+{
+  "name": "drop-code-win",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A warm, drop-down AI coding terminal for Windows (DropCode-style, powered by libghostty-vt via t3code's web adapter).",
+  "type": "module",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev": "vite --config vite.config.ts",
+    "build": "vite build --config vite.main.config.ts && vite build --config vite.preload.config.ts && vite build --config vite.config.ts",
+    "start": "npm run build && electron .",
+    "dist:win": "set \"PATH=%CD%\\node_modules\\node-pty\\deps\\winpty\\src\\shared;%PATH%\" && npm run build && electron-builder --win nsis",
+    "lint": "oxlint",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "typecheck": "tsc --noEmit",
+    "test": "vite build --ssr src/shared/settings.ts --outDir out/test --emptyOutDir && node --test tests/*.test.mjs && set ELECTRON_RUN_AS_NODE=& electron scripts/smoke.cjs && rmdir /s /q out\\test && del /q smoke.png 2>nul"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9",
+    "node-pty": "^1.1.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@oxlint/plugins": "1.78.0",
+    "@types/node": "^26.2.0",
+    "electron": "35.0.0",
+    "electron-builder": "^26.0.12",
+    "electron-vite": "6.0.0-beta.1",
+    "oxfmt": "^0.62.0",
+    "oxlint": "1.78.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.0.1"
+  },
+  "build": {
+    "appId": "dev.dropcode.win",
+    "productName": "DropCode",
+    "files": [
+      "dist/**",
+      "dist-electron/**"
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    }
+  }
+}
