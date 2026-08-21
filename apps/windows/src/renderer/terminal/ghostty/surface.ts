@@ -810,6 +810,13 @@ export class GhosttyTerminalSurface {
    * prompt mid-drag, which reads as jitter.
    */
   private notifyResize(): void {
+    if (!this.resizeNotified) {
+      // The first PTY resize must arrive before a fast launcher reads its
+      // terminal dimensions during startup. Later changes stay debounced.
+      this.resizeNotified = true;
+      this.options.onResize(this.cols, this.rows);
+      return;
+    }
     this.resizeNotified = true;
     if (this.resizeNotifyTimer !== null) window.clearTimeout(this.resizeNotifyTimer);
     this.resizeNotifyTimer = window.setTimeout(() => {

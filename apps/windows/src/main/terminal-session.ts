@@ -4,6 +4,8 @@ export class TerminalSession {
   private process: pty.IPty | null = null;
   private rendererReady = false;
   private pendingOutput = "";
+  private cols = 120;
+  private rows = 30;
 
   constructor(
     private readonly shell: () => string,
@@ -19,8 +21,8 @@ export class TerminalSession {
     try {
       shellProcess = pty.spawn(executable, [], {
         name: "xterm-256color",
-        cols: 120,
-        rows: 30,
+        cols: this.cols,
+        rows: this.rows,
         cwd: process.env.USERPROFILE || process.env.HOME || undefined,
         // SAFETY: node-pty accepts undefined environment values from Node's process environment.
         env: process.env as Record<string, string>,
@@ -56,9 +58,11 @@ export class TerminalSession {
   }
 
   resize(cols: number, rows: number): void {
+    this.cols = Math.max(1, Math.floor(cols));
+    this.rows = Math.max(1, Math.floor(rows));
     if (!this.process) return;
     try {
-      this.process.resize(Math.max(1, Math.floor(cols)), Math.max(1, Math.floor(rows)));
+      this.process.resize(this.cols, this.rows);
     } catch {
       // Resizing a terminal that has just exited is harmless.
     }
