@@ -13,6 +13,8 @@ private enum SettingsKey {
     static let backgroundOpacityPercentage = "backgroundOpacityPercentage"
     static let launchCommand = "launchCommand"
     static let desktopNotificationsEnabled = "desktopNotificationsEnabled"
+    static let workspacePath = "workspacePath"
+    static let autoHideOnBlur = "autoHideOnBlur"
 }
 
 private enum LauncherPreset: String, CaseIterable {
@@ -177,6 +179,8 @@ final class DropPanelController: NSObject {
     private var backgroundOpacity: Double
     private var launchCommand: String
     private var desktopNotificationsEnabled: Bool
+    private var workspacePath: String
+    private var autoHideOnBlur: Bool
 
     override init() {
         let defaults = UserDefaults.standard
@@ -195,6 +199,9 @@ final class DropPanelController: NSObject {
         let notificationsEnabled = defaults.object(
             forKey: SettingsKey.desktopNotificationsEnabled
         ) as? Bool ?? false
+        let configuredWorkspacePath = Self.validatedDirectory(
+            defaults.string(forKey: SettingsKey.workspacePath)
+        ) ?? FileManager.default.homeDirectoryForCurrentUser.path
         let heightRatio = CGFloat(min(max(heightPercentage, 10), 100) / 100)
         let widthRatio = CGFloat(min(max(widthPercentage, 10), 100) / 100)
         let opacity = min(max(opacityPercentage, 0), 100) / 100
@@ -204,6 +211,10 @@ final class DropPanelController: NSObject {
         backgroundOpacity = opacity
         launchCommand = configuredLaunchCommand
         desktopNotificationsEnabled = notificationsEnabled
+        workspacePath = configuredWorkspacePath
+        autoHideOnBlur = defaults.object(
+            forKey: SettingsKey.autoHideOnBlur
+        ) as? Bool ?? true
         let initialScreen = NSScreen.main ?? NSScreen.screens[0]
         let initialFrame = Self.panelFrame(
             for: initialScreen,
@@ -244,7 +255,7 @@ final class DropPanelController: NSObject {
         panel.alphaValue = opacity
         panel.isReleasedWhenClosed = false
         panel.level = NSWindow.Level(
-            rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 1
+            rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) - 2
         )
         clipView.autoresizingMask = [.width, .height]
         terminalContainer.autoresizingMask = [.width, .height]
@@ -255,7 +266,21 @@ final class DropPanelController: NSObject {
             notificationController?.requestAuthorization()
         }
 
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(applicationDidResignActive),
+            name: NSApplication.didResignActiveNotification,
+            object: nil
+        )
+
         rebuildTerminal()
+    }
+
+    @objc private func applicationDidResignActive() {
+        guard autoHideOnBlur, isVisible else { return }
+        previousApplication = nil
+        isLatched = false
+        setVisible(false)
     }
 
     func toggleLatched() {
@@ -305,6 +330,22 @@ final class DropPanelController: NSObject {
 
     var areDesktopNotificationsEnabled: Bool {
         desktopNotificationsEnabled
+    }
+
+    var configuredWorkspacePath: String {
+        workspacePath
+    }
+
+    var isAutoHideEnabled: Bool {
+        autoHideOnBlur
+    }
+
+    func toggleAutoHide() {
+        autoHideOnBlur.toggle()
+        UserDefaults.standard.set(
+            autoHideOnBlur,
+            forKey: SettingsKey.autoHideOnBlur
+        )
     }
 
     func setPanelHeightPercentage(_ percentage: Double) {
@@ -357,6 +398,31 @@ final class DropPanelController: NSObject {
         UserDefaults.standard.set(trimmed, forKey: SettingsKey.launchCommand)
         restartOpenCode()
         return true
+    }
+
+    func setWorkspacePath(_ path: String) -> Bool {
+        guard let validated = Self.validatedDirectory(path) else { return false }
+        guard validated != workspacePath else { return true }
+        workspacePath = validated
+        UserDefaults.standard.set(validated, forKey: SettingsKey.workspacePath)
+        restartOpenCode()
+        return true
+    }
+
+    private static func validatedDirectory(_ path: String?) -> String? {
+        guard let path, !path.isEmpty else { return nil }
+        let expanded = (path as NSString).expandingTildeInPath
+        let absolute = expanded.hasPrefix("/")
+            ? expanded
+            : FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent(expanded)
+                .path
+        let standardized = URL(fileURLWithPath: absolute).standardizedFileURL.path
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: standardized, isDirectory: &isDirectory),
+              isDirectory.boolValue
+        else { return nil }
+        return standardized
     }
 
     private func setVisible(_ visible: Bool) {
@@ -462,7 +528,7 @@ final class DropPanelController: NSObject {
         terminal.configuration = TerminalSurfaceOptions(
             backend: .exec,
             fontSize: 14,
-            workingDirectory: FileManager.default.homeDirectoryForCurrentUser.path,
+            workingDirectory: workspacePath,
             envVars: [
                 "PATH": Self.commandPath,
                 "SHELL": "/bin/zsh",
@@ -540,12 +606,12 @@ final class DropPanelController: NSObject {
         heightRatio: CGFloat,
         widthRatio: CGFloat
     ) -> NSRect {
-        let screenFrame = screen.frame
-        let height = max(1, floor(screenFrame.height * heightRatio))
-        let width = max(1, floor(screenFrame.width * widthRatio))
+        let visibleFrame = screen.visibleFrame
+        let height = max(1, floor(visibleFrame.height * heightRatio))
+        let width = max(1, floor(visibleFrame.width * widthRatio))
         return NSRect(
-            x: screenFrame.midX - width / 2,
-            y: screenFrame.maxY - height,
+            x: visibleFrame.midX - width / 2,
+            y: visibleFrame.maxY - height,
             width: width,
             height: height
         )
@@ -630,6 +696,23 @@ extension DropPanelController:
     }
 }
 
+extension DropPanelController: TerminalSurfaceOpenURLDelegate {
+    private static let allowedURLSchemes: Set<String> = [
+        "http", "https", "mailto", "file", "ftp", "ssh",
+    ]
+
+    func terminalDidRequestOpenURL(_ url: String, kind: TerminalOpenURLKind) {
+        guard let target = URL(string: url),
+              let scheme = target.scheme?.lowercased(),
+              Self.allowedURLSchemes.contains(scheme)
+        else {
+            NSLog("DropCode refused to open hyperlink: %@", url)
+            return
+        }
+        NSWorkspace.shared.open(target)
+    }
+}
+
 @MainActor
 final class SettingsViewController: NSViewController {
     private let panelController: DropPanelController
@@ -703,6 +786,24 @@ final class SettingsViewController: NSViewController {
         return button
     }()
 
+    private lazy var workspaceField: NSTextField = {
+        let field = NSTextField(string: "")
+        field.placeholderString = "Folder to open sessions in"
+        field.target = self
+        field.action = #selector(applyWorkspacePath)
+        return field
+    }()
+
+    private lazy var chooseWorkspaceButton: NSButton = {
+        let button = NSButton(
+            title: "Choose…",
+            target: self,
+            action: #selector(chooseWorkspaceFolder)
+        )
+        button.bezelStyle = .rounded
+        return button
+    }()
+
     init(panelController: DropPanelController) {
         self.panelController = panelController
         super.init(nibName: nil, bundle: nil)
@@ -721,6 +822,12 @@ final class SettingsViewController: NSViewController {
         commandRow.spacing = 8
         commandRow.widthAnchor.constraint(equalToConstant: 320).isActive = true
 
+        let workspaceRow = NSStackView(views: [workspaceField, chooseWorkspaceButton])
+        workspaceRow.orientation = .horizontal
+        workspaceRow.alignment = .centerY
+        workspaceRow.spacing = 8
+        workspaceRow.widthAnchor.constraint(equalToConstant: 320).isActive = true
+
         let stack = NSStackView(views: [
             settingHeader(title: "Screen height", valueLabel: heightValueLabel),
             heightSlider,
@@ -730,6 +837,8 @@ final class SettingsViewController: NSViewController {
             opacitySlider,
             notificationsCheckbox,
             notificationHelpLabel,
+            settingHeader(title: "Workspace"),
+            workspaceRow,
             settingHeader(title: "Launcher", valueLabel: launcherValueLabel),
             launcherPopup,
             commandRow,
@@ -741,6 +850,7 @@ final class SettingsViewController: NSViewController {
         stack.setCustomSpacing(20, after: widthSlider)
         stack.setCustomSpacing(24, after: opacitySlider)
         stack.setCustomSpacing(24, after: notificationHelpLabel)
+        stack.setCustomSpacing(24, after: workspaceRow)
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         heightSlider.isContinuous = true
@@ -772,6 +882,7 @@ final class SettingsViewController: NSViewController {
             ? .on
             : .off
         commandField.stringValue = panelController.configuredLaunchCommand
+        workspaceField.stringValue = panelController.configuredWorkspacePath
         let preset = LauncherPreset.matching(
             command: panelController.configuredLaunchCommand
         )
@@ -825,17 +936,48 @@ final class SettingsViewController: NSViewController {
         syncValues()
     }
 
+    @objc private func applyWorkspacePath() {
+        guard panelController.setWorkspacePath(workspaceField.stringValue) else {
+            NSSound.beep()
+            return
+        }
+        syncValues()
+    }
+
+    @objc private func chooseWorkspaceFolder() {
+        guard let window = view.window else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        panel.directoryURL = URL(
+            fileURLWithPath: panelController.configuredWorkspacePath,
+            isDirectory: true
+        )
+
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .OK, let url = panel.url else { return }
+            self.workspaceField.stringValue = url.path
+            self.applyWorkspacePath()
+        }
+    }
+
     private func settingHeader(
         title: String,
-        valueLabel: NSTextField
+        valueLabel: NSTextField? = nil
     ) -> NSStackView {
         let titleLabel = NSTextField(labelWithString: title)
         titleLabel.font = .systemFont(ofSize: 13, weight: .medium)
-        valueLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        valueLabel.textColor = .secondaryLabelColor
 
-        let spacer = NSView()
-        let row = NSStackView(views: [titleLabel, spacer, valueLabel])
+        var views: [NSView] = [titleLabel, NSView()]
+        if let valueLabel {
+            valueLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+            valueLabel.textColor = .secondaryLabelColor
+            views.append(valueLabel)
+        }
+
+        let row = NSStackView(views: views)
         row.orientation = .horizontal
         row.alignment = .centerY
         row.widthAnchor.constraint(equalToConstant: 320).isActive = true
@@ -877,7 +1019,7 @@ final class DropCodeSettingsWindowController: NSWindowController {
         window.contentViewController = settingsViewController
         window.isReleasedWhenClosed = false
         window.level = NSWindow.Level(
-            rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 2
+            rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) - 1
         )
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         super.init(window: window)
@@ -1055,6 +1197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var chordMonitor: ModifierChordMonitor?
     private var toggleSignalSource: DispatchSourceSignal?
     private var statusItem: NSStatusItem?
+    private var autoHideMenuItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let bundleIdentifier = Bundle.main.bundleIdentifier ?? "com.ryanvogel.dropcode"
@@ -1095,6 +1238,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindowController?.showSettings()
     }
 
+    @objc private func toggleAutoHide() {
+        panelController?.toggleAutoHide()
+    }
+
     @objc private func quit() {
         NSApp.terminate(nil)
     }
@@ -1109,6 +1256,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(menuItem(title: "Toggle DropCode", action: #selector(togglePanel)))
         menu.addItem(menuItem(title: "Restart OpenCode", action: #selector(restartOpenCode)))
+        menu.addItem(.separator())
+        let autoHideItem = menuItem(
+            title: "Auto-hide when inactive",
+            action: #selector(toggleAutoHide)
+        )
+        menu.addItem(autoHideItem)
+        autoHideMenuItem = autoHideItem
+        menu.addItem(.separator())
         menu.addItem(
             menuItem(
                 title: "Settings…",
@@ -1118,6 +1273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         menu.addItem(.separator())
         menu.addItem(menuItem(title: "Quit DropCode", action: #selector(quit), key: "q"))
+        menu.delegate = self
         item.menu = menu
         statusItem = item
     }
@@ -1153,6 +1309,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.addButton(withTitle: "OK")
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
+    }
+}
+
+extension AppDelegate: NSMenuDelegate {
+    func menuWillOpen(_ menu: NSMenu) {
+        autoHideMenuItem?.state = panelController?.isAutoHideEnabled == true ? .on : .off
     }
 }
 
