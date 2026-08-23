@@ -23,7 +23,15 @@ emit standard OSC desktop-notification sequences.
 
 ## Download
 
-Download a build from [GitHub Releases](https://github.com/R44VC0RP/drop-code/releases), unzip it, and move `DropCode.app` to Applications. You can then launch it from Spotlight like any other app.
+Download a build from [GitHub Releases](https://github.com/R44VC0RP/drop-code/releases), unzip it, 
+and move `DropCode.app` to Applications. 
+
+```bash
+cp -R .build/DropCode.app /Applications/
+open /Applications/DropCode.app
+```
+
+You can then launch it from Spotlight like any other app.
 
 ## Build
 
