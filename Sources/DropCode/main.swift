@@ -401,8 +401,7 @@ final class DropPanelController: NSObject {
     }
 
     func setWorkspacePath(_ path: String) -> Bool {
-        let expanded = (path as NSString).expandingTildeInPath
-        guard let validated = Self.validatedDirectory(expanded) else { return false }
+        guard let validated = Self.validatedDirectory(path) else { return false }
         guard validated != workspacePath else { return true }
         workspacePath = validated
         UserDefaults.standard.set(validated, forKey: SettingsKey.workspacePath)
@@ -412,11 +411,18 @@ final class DropPanelController: NSObject {
 
     private static func validatedDirectory(_ path: String?) -> String? {
         guard let path, !path.isEmpty else { return nil }
+        let expanded = (path as NSString).expandingTildeInPath
+        let absolute = expanded.hasPrefix("/")
+            ? expanded
+            : FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent(expanded)
+                .path
+        let standardized = URL(fileURLWithPath: absolute).standardizedFileURL.path
         var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
+        guard FileManager.default.fileExists(atPath: standardized, isDirectory: &isDirectory),
               isDirectory.boolValue
         else { return nil }
-        return path
+        return standardized
     }
 
     private func setVisible(_ visible: Bool) {
