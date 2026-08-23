@@ -11,7 +11,9 @@ Ghostty.app is not required.
 - Tap `Control+Command` to toggle the panel.
 - Hold `Control+Command` to show it until you release the keys.
 - Launch OpenCode, Codex, Claude, or any custom shell command.
-- Adjust panel height, centered width, and window opacity from settings.
+- Set the default workspace and adjust panel height, centered width, and opacity.
+- Command+Shift-click terminal links to open them in their default app.
+- Automatically hide the panel when another app becomes active.
 - Forward terminal completion requests to macOS desktop notifications.
 - Keep the colors and theme configured by the launched CLI.
 
