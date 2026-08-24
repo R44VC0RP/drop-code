@@ -1,5 +1,35 @@
-.build/
-.swiftpm/
 .DS_Store
-.signing.local
-dist/
+
+# macOS build output
+apps/macos/.build/
+apps/macos/.swiftpm/
+apps/macos/.signing.local
+apps/macos/dist/
+
+# Windows dependencies and build output
+apps/windows/node_modules/
+apps/windows/dist/
+apps/windows/dist-electron/
+apps/windows/release/
+apps/windows/out/
+
+# Native Windows build output
+apps/windows-native/out/
+
+# Local dependency installs before platform separation
+node_modules/
+
+# Logs
+apps/windows/*.log
+apps/windows/npm-debug.log*
+
+# Environment overrides
+apps/windows/.env
+apps/windows/.env.*
+!apps/windows/.env.example
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

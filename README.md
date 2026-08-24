@@ -28,7 +28,7 @@ Download a build from [GitHub Releases](https://github.com/R44VC0RP/drop-code/re
 Requires macOS 13 or newer, Xcode, and your chosen agent CLI on `PATH`.
 
 ```sh
-./scripts/build-app.sh
+./apps/macos/scripts/build-app.sh
 open .build/DropCode.app
 ```
 
@@ -36,4 +36,12 @@ Builds are ad-hoc signed by default. To use an Apple signing identity:
 
 ```sh
 SIGNING_IDENTITY="Apple Development: Your Name (XXXXXXXXXX)" ./scripts/build-app.sh
+```
+
+
+### Windows
+
+```pwsh
+./apps/windows/scripts/build.ps1`
+./apps/windows/out/build/windows-release/DropCode.exe
 ```

@@ -1,0 +1,6 @@
+#pragma once
+
+#define IDI_DROPCODE_ICON 101
+#define IDD_TEXT_SETTING 201
+#define IDC_SETTING_PROMPT 1001
+#define IDC_SETTING_VALUE 1002
