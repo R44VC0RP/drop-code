@@ -1,28 +1,47 @@
 # DropCode
 
-DropCode is a warm, drop-down AI coding terminal with platform-specific native
-applications.
+A warm, drop-down AI coding terminal for macOS.
 
-## Applications
+![DropCode](docs/dropcode.png)
 
-- [`apps/macos`](apps/macos) is the native macOS application built with Swift and `libghostty-spm`.
-- [`apps/windows`](apps/windows-native) is the Windows application built with Win32 and `libghostty-vt`.
+DropCode embeds [`libghostty`](https://ghostty.org) and starts its terminal
+session when the app launches, so your agent is ready before the panel appears.
+Ghostty.app is not required.
 
-Each application owns its own dependencies, build commands, tests, packaging,
-and release artifacts. Run its commands from its application directory.
+- Tap `Control+Command` to toggle the panel.
+- Hold `Control+Command` to show it until you release the keys.
+- Launch OpenCode, Codex, Claude, or any custom shell command.
+- Adjust panel height, centered width, and window opacity from settings.
+- Forward terminal completion requests to macOS desktop notifications.
+- Keep the colors and theme configured by the launched CLI.
+
+For OpenCode completion alerts, enable **Desktop notifications** in DropCode
+and enable **Attention** in OpenCode settings. Other launchers work when they
+emit standard OSC desktop-notification sequences.
+
+## Download
+
+Download a build from [GitHub Releases](https://github.com/R44VC0RP/drop-code/releases), unzip it, and move `DropCode.app` to Applications.
 
 ## Build
 
-Build the macOS application on macOS:
+Requires macOS 13 or newer, Xcode, and your chosen agent CLI on `PATH`.
 
 ```sh
-cd apps/macos
-./scripts/build-app.sh
+./apps/macos/scripts/build-app.sh
+open .build/DropCode.app
 ```
 
-Build the Windows application on Windows:
+Builds are ad-hoc signed by default. To use an Apple signing identity:
 
-```powershell
-cd apps/windows-native
-./scripts/build.ps1
+```sh
+SIGNING_IDENTITY="Apple Development: Your Name (XXXXXXXXXX)" ./scripts/build-app.sh
+```
+
+
+### Windows
+
+```pwsh
+./apps/windows/scripts/build.ps1`
+./apps/windows/out/build/windows-release/DropCode.exe
 ```
