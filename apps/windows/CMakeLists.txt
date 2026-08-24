@@ -13,7 +13,13 @@ include(FetchContent)
 # libghostty-vt does not have stable releases yet. Keep upgrades explicit because
 # its C API is still allowed to make breaking changes.
 # Ghostty's Windows static archive does not bundle its SIMD dependencies yet.
-set(GHOSTTY_ZIG_BUILD_FLAGS "-Dsimd=false" CACHE STRING "" FORCE)
+# Isolate both Zig caches because reused caches can leave generated uucode tables
+# locked on Windows, causing Zig to report FileBusy during libghostty-vt builds.
+set(
+    GHOSTTY_ZIG_BUILD_FLAGS
+    "-Dsimd=false;--cache-dir;${CMAKE_BINARY_DIR}/ghostty-zig-cache;--global-cache-dir;${CMAKE_BINARY_DIR}/ghostty-zig-global-cache"
+    CACHE STRING "" FORCE
+)
 FetchContent_Declare(
     ghostty
     GIT_REPOSITORY https://github.com/ghostty-org/ghostty.git
@@ -61,6 +67,7 @@ target_link_libraries(
     d2d1
     dwrite
     dwmapi
+    shell32
     user32
 )
 

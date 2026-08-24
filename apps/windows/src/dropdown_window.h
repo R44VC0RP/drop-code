@@ -13,6 +13,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <vector>
 
 class DropDownWindow final {
 public:
@@ -56,7 +57,7 @@ private:
     void writeRawToPty(const std::uint8_t* bytes, std::size_t length);
     void onSessionExit();
 
-    // Ghostty effect trampolines (invoked during vt_write on the PTY thread).
+    // Ghostty effect trampolines (invoked during vt_write on the UI thread).
     static void ptyWriteCallback(
         GhosttyTerminal terminal,
         void* userdata,
@@ -105,6 +106,8 @@ private:
     SlideDirection slideDirection_ = none;
     AppSettings settings_;
     std::mutex sessionMutex_;
+    std::mutex terminalOutputMutex_;
+    std::vector<std::uint8_t> pendingTerminalOutput_;
     wchar_t pendingHighSurrogate_ = 0;
     int cellWidth_ = 9;
     int cellHeight_ = 18;

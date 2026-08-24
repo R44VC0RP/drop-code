@@ -403,6 +403,30 @@ std::vector<std::uint8_t> GhosttyTerminalState::encodeKey(
     return output;
 }
 
+std::vector<std::uint8_t> GhosttyTerminalState::encodePaste(
+    std::string_view text) {
+    const std::scoped_lock lock(mutex_);
+    GhosttyTerminalModeConfig mode{GHOSTTY_MODE_BRACKETED_PASTE, false};
+    requireGhosttySuccess(
+        ghostty_terminal_get(terminal_, GHOSTTY_TERMINAL_DATA_MODE, &mode),
+        "DropCode: failed to read bracketed paste mode");
+
+    std::vector<char> input(text.begin(), text.end());
+    std::vector<std::uint8_t> output(input.size() + (mode.value ? 12 : 0));
+    std::size_t outputLength = 0;
+    requireGhosttySuccess(
+        ghostty_paste_encode(
+            input.data(),
+            input.size(),
+            mode.value,
+            reinterpret_cast<char*>(output.data()),
+            output.size(),
+            &outputLength),
+        "DropCode: failed to encode pasted text");
+    output.resize(outputLength);
+    return output;
+}
+
 std::vector<std::uint8_t> GhosttyTerminalState::encodeMouse(
     GhosttyMouseAction action,
     bool hasButton,

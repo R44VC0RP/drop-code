@@ -193,6 +193,23 @@ bool trackedRightClickIsEncoded() {
                "tracked right-button release must use xterm button 2");
 }
 
+bool pasteEncodingFollowsBracketedPasteMode() {
+    GhosttyTerminalState terminal(20, 2);
+    const auto plain = terminal.encodePaste("first\nsecond");
+    write(terminal, "\x1b[?2004h");
+    const auto bracketed = terminal.encodePaste("first\nsecond");
+    return check(
+               std::string_view(
+                   reinterpret_cast<const char*>(plain.data()), plain.size()) ==
+                   "first\rsecond",
+               "plain paste must convert newlines to carriage returns") &&
+        check(
+            std::string_view(
+                reinterpret_cast<const char*>(bracketed.data()), bracketed.size()) ==
+                "\x1b[200~first\nsecond\x1b[201~",
+            "bracketed paste must preserve newlines inside paste markers");
+}
+
 } // namespace
 
 int main() {
@@ -201,6 +218,6 @@ int main() {
         resetClearsTerminalModesAndContent() &&
         hyperlinksCanBeLocated() && selectionWorksWhileMouseTrackingIsActive() &&
         trackedMouseDragEncodesPressedButtonMotion() &&
-        trackedRightClickIsEncoded();
+        trackedRightClickIsEncoded() && pasteEncodingFollowsBracketedPasteMode();
     return passed ? 0 : 1;
 }

@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <stdexcept>
+#include <string_view>
+#include <utility>
 
 namespace {
 
@@ -145,11 +147,25 @@ std::wstring resolveNerdFontFamily(IDWriteFactory* factory) {
     return {};
 }
 
-bool isSymbolCodepoint(wchar_t ch) {
+bool isSymbolCodepoint(std::uint32_t codepoint) {
     // Nerd Fonts PUA plus common symbol/emoji blocks used by TUI icons.
-    return (ch >= 0xE000 && ch <= 0xF8FF) ||
-           (ch >= 0x1F300 && ch <= 0x1FBFF) ||
-           (ch >= 0x2600 && ch <= 0x27BF);
+    return (codepoint >= 0xE000 && codepoint <= 0xF8FF) ||
+           (codepoint >= 0x1F300 && codepoint <= 0x1FBFF) ||
+           (codepoint >= 0x2600 && codepoint <= 0x27BF);
+}
+
+std::pair<std::uint32_t, UINT32> decodeCodepoint(
+    std::wstring_view text,
+    UINT32 offset) {
+    const auto first = static_cast<std::uint32_t>(text[offset]);
+    if (first < 0xD800 || first > 0xDBFF || offset + 1 >= text.size()) {
+        return {first, 1};
+    }
+    const auto second = static_cast<std::uint32_t>(text[offset + 1]);
+    if (second < 0xDC00 || second > 0xDFFF) return {first, 1};
+    return {
+        0x10000 + ((first - 0xD800) << 10) + (second - 0xDC00),
+        2};
 }
 
 } // namespace
@@ -360,14 +376,18 @@ bool DirectWriteTerminalRenderer::draw(const TerminalRenderFrame& frame) {
                 UINT32 rangeStart = 0;
                 const UINT32 length = static_cast<UINT32>(cellText.size());
                 while (rangeStart < length) {
-                    if (!isSymbolCodepoint(cellText[rangeStart])) {
-                        ++rangeStart;
+                    const auto [codepoint, codeUnitCount] =
+                        decodeCodepoint(cellText, rangeStart);
+                    if (!isSymbolCodepoint(codepoint)) {
+                        rangeStart += codeUnitCount;
                         continue;
                     }
-                    UINT32 rangeEnd = rangeStart;
-                    while (rangeEnd < length &&
-                           isSymbolCodepoint(cellText[rangeEnd])) {
-                        ++rangeEnd;
+                    UINT32 rangeEnd = rangeStart + codeUnitCount;
+                    while (rangeEnd < length) {
+                        const auto [nextCodepoint, nextCodeUnitCount] =
+                            decodeCodepoint(cellText, rangeEnd);
+                        if (!isSymbolCodepoint(nextCodepoint)) break;
+                        rangeEnd += nextCodeUnitCount;
                     }
                     layout->SetFontFamilyName(
                         nerdFontFamily_.c_str(),

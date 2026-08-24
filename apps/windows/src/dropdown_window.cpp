@@ -15,6 +15,7 @@
 #include <cwchar>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -416,11 +417,14 @@ void DropDownWindow::createSession() {
         terminalRows_,
         settings_.childCommand(),
         [this](const std::uint8_t* bytes, std::size_t length) {
-            terminal_.write(bytes, length);
-            // Coalesce bursts: only one repaint may be in flight at a
-            // time so a chatty TUI cannot flood the message queue and
-            // starve keyboard input.
-            if (!repaintScheduled_.exchange(true)) {
+            bool scheduleOutput = false;
+            {
+                const std::scoped_lock lock(terminalOutputMutex_);
+                pendingTerminalOutput_.insert(
+                    pendingTerminalOutput_.end(), bytes, bytes + length);
+                scheduleOutput = !repaintScheduled_.exchange(true);
+            }
+            if (scheduleOutput) {
                 PostMessageW(window_, terminalOutputMessage, 0, 0);
             }
         },
@@ -803,6 +807,11 @@ void DropDownWindow::stopSession() noexcept {
         oldSession = std::move(session_);
     }
     oldSession.reset();
+    {
+        const std::scoped_lock lock(terminalOutputMutex_);
+        pendingTerminalOutput_.clear();
+        repaintScheduled_ = false;
+    }
 }
 
 void DropDownWindow::scheduleSessionRestart() {
@@ -1155,7 +1164,15 @@ LRESULT DropDownWindow::handleMessageInner(
         paintTerminal();
         return 0;
     case terminalOutputMessage:
-        repaintScheduled_ = false;
+        {
+            std::vector<std::uint8_t> output;
+            {
+                const std::scoped_lock lock(terminalOutputMutex_);
+                output.swap(pendingTerminalOutput_);
+                repaintScheduled_ = false;
+            }
+            if (!output.empty()) terminal_.write(output.data(), output.size());
+        }
         InvalidateRect(window_, nullptr, FALSE);
         return 0;
     case titleChangedMessage: {
@@ -1807,18 +1824,23 @@ void DropDownWindow::pasteClipboard() {
             const int wideLength = static_cast<int>(length);
             const int utf8Length = WideCharToMultiByte(
                 CP_UTF8, 0, text, wideLength, nullptr, 0, nullptr, nullptr);
-            std::vector<std::uint8_t> utf8(static_cast<std::size_t>(utf8Length));
+            std::string utf8(static_cast<std::size_t>(utf8Length), '\0');
             WideCharToMultiByte(
                 CP_UTF8,
                 0,
                 text,
                 wideLength,
-                reinterpret_cast<char*>(utf8.data()),
+                utf8.data(),
                 utf8Length,
                 nullptr,
                 nullptr);
             GlobalUnlock(data);
-            if (!utf8.empty()) writeToSession(utf8.data(), utf8.size());
+            if (!utf8.empty()) {
+                const auto encoded = terminal_.encodePaste(utf8);
+                if (!encoded.empty()) {
+                    writeToSession(encoded.data(), encoded.size());
+                }
+            }
         }
     }
     CloseClipboard();

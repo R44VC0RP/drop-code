@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <ghostty/vt.h>
@@ -59,6 +60,7 @@ public:
         bool repeated,
         const char* text = nullptr,
         std::size_t textLength = 0);
+    [[nodiscard]] std::vector<std::uint8_t> encodePaste(std::string_view text);
     void beginSelection(
         std::uint16_t column,
         std::uint16_t row,
