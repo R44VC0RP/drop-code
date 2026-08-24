@@ -19,8 +19,8 @@
 
 namespace {
 
-constexpr wchar_t windowClassName[] = L"DropCodeNativeDropDownWindow";
-constexpr wchar_t windowTitle[] = L"DropCode Native";
+constexpr wchar_t windowClassName[] = L"DropCodeDropDownWindow";
+constexpr wchar_t windowTitle[] = L"DropCode";
 constexpr int toggleHotkeyId = 1;
 constexpr UINT terminalOutputMessage = WM_APP + 1;
 constexpr UINT trayCallbackMessage = WM_APP + 2;
@@ -180,7 +180,7 @@ INT_PTR CALLBACK textSettingDialogProcedure(
 void diagnosticsLog(const std::string& line) {
     char tempPath[MAX_PATH]{};
     if (GetTempPathA(MAX_PATH, tempPath) == 0) return;
-    std::ofstream log(std::string(tempPath) + "dropcode-native.log",
+    std::ofstream log(std::string(tempPath) + "dropcode.log",
                       std::ios::app);
     if (!log) return;
     SYSTEMTIME st{};
@@ -327,7 +327,7 @@ DropDownWindow::DropDownWindow(HINSTANCE instance)
 
     if (RegisterClassExW(&windowClass) == 0) {
         throw std::runtime_error(
-            "DropCode Native: failed to register drop-down window class");
+            "DropCode: failed to register drop-down window class");
     }
 
     window_ = CreateWindowExW(
@@ -347,7 +347,7 @@ DropDownWindow::DropDownWindow(HINSTANCE instance)
     if (window_ == nullptr) {
         UnregisterClassW(windowClassName, instance_);
         throw std::runtime_error(
-            "DropCode Native: failed to create drop-down window");
+            "DropCode: failed to create drop-down window");
     }
 
     if (SetLayeredWindowAttributes(
@@ -356,7 +356,7 @@ DropDownWindow::DropDownWindow(HINSTANCE instance)
             static_cast<BYTE>(settings_.opacityPercent() * 255 / 100),
             LWA_ALPHA) == FALSE) {
         throw std::runtime_error(
-            "DropCode Native: failed to apply panel opacity");
+            "DropCode: failed to apply panel opacity");
     }
 
     // WS_THICKFRAME gives us system resizing; suppress the focus-coloured
@@ -378,7 +378,7 @@ DropDownWindow::DropDownWindow(HINSTANCE instance)
         window_ = nullptr;
         UnregisterClassW(windowClassName, instance_);
         throw std::runtime_error(
-            "DropCode Native: configured hotkey is already registered");
+            "DropCode: configured hotkey is already registered");
     }
 
     renderer_ = std::make_unique<DirectWriteTerminalRenderer>(window_);
@@ -593,7 +593,7 @@ void DropDownWindow::createTrayIcon() {
     if (trayIcon_.hIcon == nullptr) {
         trayIcon_.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     }
-    wcscpy_s(trayIcon_.szTip, L"DropCode Native");
+    wcscpy_s(trayIcon_.szTip, L"DropCode");
     taskbarCreatedMessage_ = RegisterWindowMessageW(L"TaskbarCreated");
     addTrayIcon();
 }
@@ -601,7 +601,7 @@ void DropDownWindow::createTrayIcon() {
 void DropDownWindow::addTrayIcon() {
     if (Shell_NotifyIconW(NIM_ADD, &trayIcon_) == FALSE) {
         throw std::runtime_error(
-            "DropCode Native: failed to create tray icon");
+            "DropCode: failed to create tray icon");
     }
     trayIcon_.uVersion = NOTIFYICON_VERSION_4;
     Shell_NotifyIconW(NIM_SETVERSION, &trayIcon_);

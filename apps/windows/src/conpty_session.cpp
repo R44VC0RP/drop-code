@@ -132,7 +132,7 @@ ConPtySession::ConPtySession(
         closeHandle(inputWrite_);
         closeHandle(outputRead_);
         closeHandle(outputWrite);
-        throw std::runtime_error("DropCode Native: failed to create ConPTY pipes");
+        throw std::runtime_error("DropCode: failed to create ConPTY pipes");
     }
 
     const COORD size{
@@ -148,7 +148,7 @@ ConPtySession::ConPtySession(
     closeHandle(outputWrite);
     if (FAILED(createResult)) {
         close();
-        throw std::runtime_error("DropCode Native: failed to create ConPTY");
+        throw std::runtime_error("DropCode: failed to create ConPTY");
     }
 
     SIZE_T attributeBytes = 0;
@@ -172,7 +172,7 @@ ConPtySession::ConPtySession(
         DeleteProcThreadAttributeList(attributes);
         close();
         throw std::runtime_error(
-            "DropCode Native: failed to configure ConPTY process attributes");
+            "DropCode: failed to configure ConPTY process attributes");
     }
 
     STARTUPINFOEXW startup{};
@@ -197,7 +197,7 @@ ConPtySession::ConPtySession(
             DeleteProcThreadAttributeList(attributes);
             close();
             throw std::runtime_error(
-                "DropCode Native: failed to start a child command in ConPTY");
+                "DropCode: failed to start a child command in ConPTY");
         }
     }
     DeleteProcThreadAttributeList(attributes);

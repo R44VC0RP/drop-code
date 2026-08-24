@@ -16,20 +16,20 @@ $preset = if ($Configuration -eq "Release") {
 
 foreach ($tool in @("cmake", "ninja", "zig", "git")) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-        throw "DropCode Native build: '$tool' was not found on PATH."
+        throw "DropCode build: '$tool' was not found on PATH."
     }
 }
 
 $zigVersion = (& zig version).Trim()
 if ($zigVersion -ne "0.16.0") {
-    throw "DropCode Native build: Zig 0.16.0 is required; found '$zigVersion'."
+    throw "DropCode build: Zig 0.16.0 is required; found '$zigVersion'."
 }
 
 if (-not (Get-Command "cl.exe" -ErrorAction SilentlyContinue)) {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} `
         "Microsoft Visual Studio\Installer\vswhere.exe"
     if (-not (Test-Path -LiteralPath $vswhere)) {
-        throw "DropCode Native build: Visual Studio 2022 Build Tools were not found."
+        throw "DropCode build: Visual Studio 2022 Build Tools were not found."
     }
 
     $visualStudioPath = & $vswhere `
@@ -38,7 +38,7 @@ if (-not (Get-Command "cl.exe" -ErrorAction SilentlyContinue)) {
         -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
         -property installationPath
     if (-not $visualStudioPath) {
-        throw "DropCode Native build: install the Desktop development with C++ workload."
+        throw "DropCode build: install the Desktop development with C++ workload."
     }
 
     $developerShellModule = Join-Path $visualStudioPath `
@@ -54,16 +54,16 @@ Push-Location $appRoot
 try {
     & cmake --preset $preset
     if ($LASTEXITCODE -ne 0) {
-        throw "DropCode Native build: CMake configuration failed."
+        throw "DropCode build: CMake configuration failed."
     }
 
     & cmake --build --preset $preset
     if ($LASTEXITCODE -ne 0) {
-        throw "DropCode Native build: compilation failed."
+        throw "DropCode build: compilation failed."
     }
 } finally {
     Pop-Location
 }
 
-$executable = Join-Path $appRoot "out\build\$preset\DropCodeNative.exe"
+$executable = Join-Path $appRoot "out\build\$preset\DropCode.exe"
 Write-Output $executable

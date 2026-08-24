@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(DropCodeNative LANGUAGES CXX)
+project(DropCode LANGUAGES CXX)
 
 include(CTest)
 
 if(NOT WIN32)
-    message(FATAL_ERROR "DropCode Native can only be built for Windows.")
+    message(FATAL_ERROR "DropCode can only be built for Windows.")
 endif()
 
 include(FetchContent)
@@ -23,7 +23,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(ghostty)
 
 add_executable(
-    DropCodeNative
+    DropCode
     WIN32
     src/main.cpp
     src/app_settings.cpp
@@ -43,9 +43,9 @@ add_executable(
     resources/resource.h
 )
 
-target_compile_features(DropCodeNative PRIVATE cxx_std_20)
+target_compile_features(DropCode PRIVATE cxx_std_20)
 target_compile_definitions(
-    DropCodeNative
+    DropCode
     PRIVATE
     NOMINMAX
     UNICODE
@@ -54,7 +54,7 @@ target_compile_definitions(
 )
 
 target_link_libraries(
-    DropCodeNative
+    DropCode
     PRIVATE
     ghostty-vt-static
     advapi32
@@ -65,7 +65,7 @@ target_link_libraries(
 )
 
 target_include_directories(
-    DropCodeNative
+    DropCode
     PRIVATE
     "${CMAKE_SOURCE_DIR}/assets"
     "${CMAKE_SOURCE_DIR}/resources"
@@ -73,37 +73,37 @@ target_include_directories(
 
 if(MSVC)
     set_property(
-        TARGET DropCodeNative
+        TARGET DropCode
         PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
     )
-    target_compile_options(DropCodeNative PRIVATE /W4 /permissive- /EHsc)
+    target_compile_options(DropCode PRIVATE /W4 /permissive- /EHsc)
 else()
-    target_compile_options(DropCodeNative PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(DropCode PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 if(BUILD_TESTING)
     add_executable(
-        DropCodeNativeTests
+        DropCodeTests
         tests/ghostty_terminal_test.cpp
         src/ghostty_terminal.cpp
         src/ghostty_terminal.h
     )
-    target_compile_features(DropCodeNativeTests PRIVATE cxx_std_20)
+    target_compile_features(DropCodeTests PRIVATE cxx_std_20)
     target_compile_definitions(
-        DropCodeNativeTests
+        DropCodeTests
         PRIVATE
         NOMINMAX
         UNICODE
         _UNICODE
         WIN32_LEAN_AND_MEAN
     )
-    target_link_libraries(DropCodeNativeTests PRIVATE ghostty-vt-static user32)
+    target_link_libraries(DropCodeTests PRIVATE ghostty-vt-static user32)
     if(MSVC)
-        target_compile_options(DropCodeNativeTests PRIVATE /W4 /permissive- /EHsc)
+        target_compile_options(DropCodeTests PRIVATE /W4 /permissive- /EHsc)
     else()
-        target_compile_options(DropCodeNativeTests PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(DropCodeTests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
-    add_test(NAME DropCodeNativeTests COMMAND DropCodeNativeTests)
+    add_test(NAME DropCodeTests COMMAND DropCodeTests)
 
     add_executable(
         WindowFocusTests

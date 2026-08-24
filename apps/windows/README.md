@@ -1,4 +1,4 @@
-# DropCode Native for Windows
+# DropCode for Windows
 
 The native Windows implementation of DropCode. It is being built alongside the
 existing Electron application so the working app remains available during the
@@ -19,7 +19,7 @@ migration.
 - Tray icon menu (Show/Hide, Restart Shell, settings, Quit) with the DropCode
   icon.
 - Settings for launcher command, global hotkey, and opacity (40-100%) persisted
-  to the registry under `HKCU\Software\DropCodeNative`.
+  to the registry under `HKCU\Software\DropCode`.
 - Slide-in/slide-out panel animation.
 - Edge and corner drag handles that resize the panel while keeping it centred
   on the screen.
@@ -41,7 +41,7 @@ Run commands from this directory in a Visual Studio Developer PowerShell:
 
 ```powershell
 ./scripts/build.ps1
-./out/build/windows-release/DropCodeNative.exe
+./out/build/windows-release/DropCode.exe
 ```
 
 The script validates the toolchain and loads the Visual Studio developer
@@ -51,16 +51,16 @@ environment automatically when `cl.exe` is not already available. Use
 ## Child command
 
 The ConPTY child command defaults to `pwsh.exe -NoLogo`. Set `SHELL_CMD` before
-starting DropCode Native to use another executable or command line. The value is
+starting DropCode to use another executable or command line. The value is
 passed to Windows unchanged, so arguments and quoting are supported:
 
 ```powershell
 $env:SHELL_CMD = 'wsl.exe --cd ~'
-./out/build/windows-release/DropCodeNative.exe
+./out/build/windows-release/DropCode.exe
 ```
 
 For a persistent per-user setting, set the `ShellCmd` string value under
-`HKCU\Software\DropCodeNative`. `SHELL_CMD` takes precedence over that value.
+`HKCU\Software\DropCode`. `SHELL_CMD` takes precedence over that value.
 If the configured command cannot start, the app falls back to Windows
 PowerShell and then Command Prompt.
 
@@ -68,7 +68,7 @@ PowerShell and then Command Prompt.
 
 DropCode starts `opencode` after opening its shell. Override it for one run with
 `DROPCODE_LAUNCHER_CMD`, or persist a `LauncherCommand` string under
-`HKCU\Software\DropCodeNative`. Set `LaunchOnStart` to `0` in the same key to
+`HKCU\Software\DropCode`. Set `LaunchOnStart` to `0` in the same key to
 open only the shell.
 
 The global shortcut can be set with `DROPCODE_HOTKEY` or persisted as the

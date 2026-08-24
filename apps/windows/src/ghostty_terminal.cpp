@@ -47,7 +47,7 @@ void debugLogHex(const char* label, const std::uint8_t* bytes, std::size_t lengt
     if (!debugLogEnabled()) return;
     char tempPath[MAX_PATH]{};
     if (GetTempPathA(MAX_PATH, tempPath) == 0) return;
-    std::string path = std::string(tempPath) + "dropcode-native.log";
+    std::string path = std::string(tempPath) + "dropcode.log";
     FILE* file = nullptr;
     if (fopen_s(&file, path.c_str(), "a") != 0 || file == nullptr) return;
     fprintf(file, "%s [%zu]:", label, length);
@@ -65,49 +65,49 @@ GhosttyTerminalState::GhosttyTerminalState(
     std::uint16_t rows) : columns_(columns), rows_(rows) {
     requireGhosttySuccess(
         ghostty_terminal_new(nullptr, &terminal_, columns, rows),
-        "DropCode Native: failed to create Ghostty terminal state");
+        "DropCode: failed to create Ghostty terminal state");
 
     const auto renderResult = ghostty_render_state_new(nullptr, &renderState_);
     if (renderResult != GHOSTTY_SUCCESS) {
         ghostty_terminal_free(terminal_);
         terminal_ = nullptr;
         throw std::runtime_error(
-            "DropCode Native: failed to create Ghostty render state");
+            "DropCode: failed to create Ghostty render state");
     }
     try {
     requireGhosttySuccess(
         ghostty_key_encoder_new(nullptr, &keyEncoder_),
-        "DropCode Native: failed to create Ghostty key encoder");
+        "DropCode: failed to create Ghostty key encoder");
     requireGhosttySuccess(
         ghostty_key_event_new(nullptr, &keyEvent_),
-        "DropCode Native: failed to create Ghostty key event");
+        "DropCode: failed to create Ghostty key event");
     requireGhosttySuccess(
         ghostty_selection_gesture_new(nullptr, &selectionGesture_),
-        "DropCode Native: failed to create Ghostty selection gesture");
+        "DropCode: failed to create Ghostty selection gesture");
     requireGhosttySuccess(
         ghostty_selection_gesture_event_new(
             nullptr,
             &selectionPressEvent_,
             GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS),
-        "DropCode Native: failed to create selection press event");
+        "DropCode: failed to create selection press event");
     requireGhosttySuccess(
         ghostty_selection_gesture_event_new(
             nullptr,
             &selectionDragEvent_,
             GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_DRAG),
-        "DropCode Native: failed to create selection drag event");
+        "DropCode: failed to create selection drag event");
     requireGhosttySuccess(
         ghostty_selection_gesture_event_new(
             nullptr,
             &selectionReleaseEvent_,
             GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_RELEASE),
-        "DropCode Native: failed to create selection release event");
+        "DropCode: failed to create selection release event");
     requireGhosttySuccess(
         ghostty_mouse_encoder_new(nullptr, &mouseEncoder_),
-        "DropCode Native: failed to create Ghostty mouse encoder");
+        "DropCode: failed to create Ghostty mouse encoder");
     requireGhosttySuccess(
         ghostty_mouse_event_new(nullptr, &mouseEvent_),
-        "DropCode Native: failed to create Ghostty mouse event");
+        "DropCode: failed to create Ghostty mouse event");
     } catch (...) {
         ghostty_selection_gesture_event_free(selectionReleaseEvent_);
         ghostty_selection_gesture_event_free(selectionDragEvent_);
@@ -163,7 +163,7 @@ void GhosttyTerminalState::resize(
             rows,
             cellWidthPixels,
             cellHeightPixels),
-        "DropCode Native: failed to resize Ghostty terminal state");
+        "DropCode: failed to resize Ghostty terminal state");
     columns_ = columns;
     rows_ = rows;
 }
@@ -172,7 +172,7 @@ TerminalRenderFrame GhosttyTerminalState::createRenderFrame() {
     const std::scoped_lock lock(mutex_);
     requireGhosttySuccess(
         ghostty_render_state_update(renderState_, terminal_),
-        "DropCode Native: failed to update Ghostty render state");
+        "DropCode: failed to update Ghostty render state");
 
     GhosttyRenderStateDirty dirty = GHOSTTY_RENDER_STATE_DIRTY_FALSE;
     requireGhosttySuccess(
@@ -180,7 +180,7 @@ TerminalRenderFrame GhosttyTerminalState::createRenderFrame() {
             renderState_,
             GHOSTTY_RENDER_STATE_DATA_DIRTY,
             &dirty),
-        "DropCode Native: failed to read Ghostty dirty state");
+        "DropCode: failed to read Ghostty dirty state");
     if (dirty == GHOSTTY_RENDER_STATE_DIRTY_FALSE) {
         TerminalRenderFrame clean;
         clean.clean = true;
@@ -194,7 +194,7 @@ TerminalRenderFrame GhosttyTerminalState::createRenderFrame() {
             renderState_,
             GHOSTTY_RENDER_STATE_DATA_COLORS,
             &colors),
-        "DropCode Native: failed to read Ghostty render colors");
+        "DropCode: failed to read Ghostty render colors");
 
     TerminalRenderFrame frame{};
     frame.clean = false;
@@ -209,22 +209,22 @@ TerminalRenderFrame GhosttyTerminalState::createRenderFrame() {
             renderState_,
             GHOSTTY_RENDER_STATE_DATA_CURSOR,
             &frame.cursor),
-        "DropCode Native: failed to read Ghostty cursor state");
+        "DropCode: failed to read Ghostty cursor state");
 
     GhosttyRenderStateRowIterator rows = nullptr;
     GhosttyRenderStateRowCells cells = nullptr;
     requireGhosttySuccess(
         ghostty_render_state_row_iterator_new(nullptr, &rows),
-        "DropCode Native: failed to create Ghostty row iterator");
+        "DropCode: failed to create Ghostty row iterator");
     requireGhosttySuccess(
         ghostty_render_state_row_cells_new(nullptr, &cells),
-        "DropCode Native: failed to create Ghostty cell iterator");
+        "DropCode: failed to create Ghostty cell iterator");
     requireGhosttySuccess(
         ghostty_render_state_get(
             renderState_,
             GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR,
             &rows),
-        "DropCode Native: failed to read Ghostty terminal rows");
+        "DropCode: failed to read Ghostty terminal rows");
 
     // Visit every row so the frame remains independently replayable.
     std::uint16_t row = 0;
@@ -235,7 +235,7 @@ TerminalRenderFrame GhosttyTerminalState::createRenderFrame() {
                 rows,
                 GHOSTTY_RENDER_STATE_ROW_DATA_CELLS,
                 &cells),
-            "DropCode Native: failed to read Ghostty terminal cells");
+            "DropCode: failed to read Ghostty terminal cells");
         std::uint16_t column = 0;
         while (ghostty_render_state_row_cells_next(cells)) {
             std::uint32_t graphemeLength = 0;
@@ -244,7 +244,7 @@ TerminalRenderFrame GhosttyTerminalState::createRenderFrame() {
                     cells,
                     GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_LEN,
                     &graphemeLength),
-                "DropCode Native: failed to read Ghostty terminal text");
+                "DropCode: failed to read Ghostty terminal text");
             GhosttyColorRgb foreground = colors.foreground;
             GhosttyColorRgb background = colors.background;
             bool bold = false;
@@ -259,7 +259,7 @@ TerminalRenderFrame GhosttyTerminalState::createRenderFrame() {
                     cells,
                     GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE,
                     &style),
-                "DropCode Native: failed to read Ghostty terminal style");
+                "DropCode: failed to read Ghostty terminal style");
             bold = style.bold;
             inverse = style.inverse;
             italic = style.italic;
@@ -275,7 +275,7 @@ TerminalRenderFrame GhosttyTerminalState::createRenderFrame() {
                 foregroundResult != GHOSTTY_INVALID_VALUE) {
                 requireGhosttySuccess(
                     foregroundResult,
-                    "DropCode Native: failed to read terminal foreground");
+                    "DropCode: failed to read terminal foreground");
             }
             const auto backgroundResult = ghostty_render_state_row_cells_get(
                 cells,
@@ -285,7 +285,7 @@ TerminalRenderFrame GhosttyTerminalState::createRenderFrame() {
                 backgroundResult != GHOSTTY_INVALID_VALUE) {
                 requireGhosttySuccess(
                     backgroundResult,
-                    "DropCode Native: failed to read terminal background");
+                    "DropCode: failed to read terminal background");
             }
 
             std::string text;
@@ -304,7 +304,7 @@ TerminalRenderFrame GhosttyTerminalState::createRenderFrame() {
                             cells,
                             GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8,
                             &textBuffer),
-                        "DropCode Native: failed to copy terminal text");
+                        "DropCode: failed to copy terminal text");
                 }
             }
             frame.cells.push_back({
@@ -331,7 +331,7 @@ TerminalRenderFrame GhosttyTerminalState::createRenderFrame() {
                        selectedResult != GHOSTTY_INVALID_VALUE) {
                 requireGhosttySuccess(
                     selectedResult,
-                    "DropCode Native: failed to read terminal selection");
+                    "DropCode: failed to read terminal selection");
             }
             ++column;
         }
@@ -389,7 +389,7 @@ std::vector<std::uint8_t> GhosttyTerminalState::encodeKey(
             output.size(),
             &outputLength);
     }
-    requireGhosttySuccess(result, "DropCode Native: failed to encode terminal key");
+    requireGhosttySuccess(result, "DropCode: failed to encode terminal key");
     output.resize(outputLength);
     debugLogHex("key-encode", output.data(), output.size());
     // Insurance for tmux-style leaders: if the encoder produced nothing for
@@ -421,7 +421,7 @@ std::vector<std::uint8_t> GhosttyTerminalState::encodeMouse(
             terminal_,
             GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING,
             &tracking),
-        "DropCode Native: failed to read mouse tracking mode");
+        "DropCode: failed to read mouse tracking mode");
     if (!tracking) {
         return {};
     }
@@ -593,7 +593,7 @@ std::string GhosttyTerminalState::selectedText() {
         terminal_, options, nullptr, 0, &length);
     if (result == GHOSTTY_NO_VALUE) return {};
     if (result != GHOSTTY_OUT_OF_SPACE) {
-        requireGhosttySuccess(result, "DropCode Native: failed to size selected text");
+        requireGhosttySuccess(result, "DropCode: failed to size selected text");
     }
     std::string text(length, '\0');
     requireGhosttySuccess(
@@ -603,7 +603,7 @@ std::string GhosttyTerminalState::selectedText() {
             reinterpret_cast<std::uint8_t*>(text.data()),
             text.size(),
             &length),
-        "DropCode Native: failed to copy selected text");
+        "DropCode: failed to copy selected text");
     text.resize(length);
     return text;
 }
@@ -637,7 +637,7 @@ std::string GhosttyTerminalState::hyperlinkAt(
                 reinterpret_cast<std::uint8_t*>(uri.data()),
                 uri.size(),
                 &uriLength),
-            "DropCode Native: failed to read terminal hyperlink");
+            "DropCode: failed to read terminal hyperlink");
         uri.resize(uriLength);
         return uri;
     }
@@ -724,7 +724,7 @@ void GhosttyTerminalState::setTerminalOption(
             terminal_,
             static_cast<GhosttyTerminalOption>(option),
             value),
-        "DropCode Native: failed to configure terminal option");
+        "DropCode: failed to configure terminal option");
 }
 
 std::string GhosttyTerminalState::currentTitle() {

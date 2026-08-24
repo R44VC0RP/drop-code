@@ -38,8 +38,8 @@ int WINAPI wWinMain(
 
         MessageBoxW(
             nullptr,
-            wideMessage.empty() ? L"DropCode Native failed to start." : wideMessage.c_str(),
-            L"DropCode Native",
+            wideMessage.empty() ? L"DropCode failed to start." : wideMessage.c_str(),
+            L"DropCode",
             MB_OK | MB_ICONERROR);
         return 1;
     }

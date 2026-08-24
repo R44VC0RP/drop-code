@@ -7,7 +7,7 @@
 
 namespace {
 
-constexpr wchar_t settingsRegistryKey[] = L"Software\\DropCodeNative";
+constexpr wchar_t settingsRegistryKey[] = L"Software\\DropCode";
 
 std::uint32_t loadDword(const wchar_t* name, std::uint32_t fallback) {
     DWORD value = 0;

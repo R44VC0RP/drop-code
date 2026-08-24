@@ -160,13 +160,13 @@ DirectWriteTerminalRenderer::DirectWriteTerminalRenderer(HWND window)
         D2D1CreateFactory(
             D2D1_FACTORY_TYPE_SINGLE_THREADED,
             d2dFactory_.GetAddressOf()),
-        "DropCode Native: failed to create Direct2D factory");
+        "DropCode: failed to create Direct2D factory");
     requireSucceeded(
         DWriteCreateFactory(
             DWRITE_FACTORY_TYPE_SHARED,
             __uuidof(IDWriteFactory),
             reinterpret_cast<IUnknown**>(writeFactory_.GetAddressOf())),
-        "DropCode Native: failed to create DirectWrite factory");
+        "DropCode: failed to create DirectWrite factory");
 
     const std::wstring fontFamily = resolveTerminalFontFamily(writeFactory_.Get());
     nerdFontFamily_ = resolveNerdFontFamily(writeFactory_.Get());
@@ -174,7 +174,7 @@ DirectWriteTerminalRenderer::DirectWriteTerminalRenderer(HWND window)
         char tempPath[MAX_PATH]{};
         if (GetTempPathA(MAX_PATH, tempPath) != 0) {
             if (FILE* f = nullptr;
-                fopen_s(&f, (std::string(tempPath) + "dropcode-native.log").c_str(), "a") == 0 && f) {
+                fopen_s(&f, (std::string(tempPath) + "dropcode.log").c_str(), "a") == 0 && f) {
                 fprintf(f, "fonts: primary='%ls' nerd='%ls'\n",
                         fontFamily.c_str(), nerdFontFamily_.c_str());
                 fclose(f);
@@ -192,7 +192,7 @@ DirectWriteTerminalRenderer::DirectWriteTerminalRenderer(HWND window)
             14.0F,
             L"en-us",
             textFormat_.GetAddressOf()),
-        "DropCode Native: failed to create DirectWrite text format");
+        "DropCode: failed to create DirectWrite text format");
     requireSucceeded(
         writeFactory_->CreateTextFormat(
             fontFamily.c_str(),
@@ -203,7 +203,7 @@ DirectWriteTerminalRenderer::DirectWriteTerminalRenderer(HWND window)
             14.0F,
             L"en-us",
             boldTextFormat_.GetAddressOf()),
-        "DropCode Native: failed to create bold DirectWrite text format");
+        "DropCode: failed to create bold DirectWrite text format");
     requireSucceeded(
         writeFactory_->CreateTextFormat(
             fontFamily.c_str(),
@@ -214,7 +214,7 @@ DirectWriteTerminalRenderer::DirectWriteTerminalRenderer(HWND window)
             14.0F,
             L"en-us",
             italicTextFormat_.GetAddressOf()),
-        "DropCode Native: failed to create italic DirectWrite text format");
+        "DropCode: failed to create italic DirectWrite text format");
 
     Microsoft::WRL::ComPtr<IDWriteTextLayout> measurement;
     // Measure ten glyphs and divide: identical to a single-glyph advance for
@@ -227,11 +227,11 @@ DirectWriteTerminalRenderer::DirectWriteTerminalRenderer(HWND window)
             1000.0F,
             100.0F,
             measurement.GetAddressOf()),
-        "DropCode Native: failed to measure terminal font");
+        "DropCode: failed to measure terminal font");
     DWRITE_TEXT_METRICS metrics{};
     requireSucceeded(
         measurement->GetMetrics(&metrics),
-        "DropCode Native: failed to read terminal font metrics");
+        "DropCode: failed to read terminal font metrics");
     cellWidthDips_ = metrics.widthIncludingTrailingWhitespace / 10.0F;
     // Exact fractional line pitch: rounding up here accumulates into
     // visible gaps between rows.
@@ -352,7 +352,7 @@ bool DirectWriteTerminalRenderer::draw(const TerminalRenderFrame& frame) {
                     cellWidthDips_,
                     cellHeightDips_,
                     layout.GetAddressOf()),
-                "DropCode Native: failed to create text layout");
+                "DropCode: failed to create text layout");
 
             // Route Private Use Area / icon codepoints to the detected
             // Nerd Font; DirectWrite will not fall back for PUA on its own.
@@ -424,7 +424,7 @@ bool DirectWriteTerminalRenderer::draw(const TerminalRenderFrame& frame) {
         renderTarget_.Reset();
         return true;
     } else {
-        requireSucceeded(result, "DropCode Native: Direct2D frame rendering failed");
+        requireSucceeded(result, "DropCode: Direct2D frame rendering failed");
     }
     return false;
 }
@@ -481,12 +481,12 @@ void DirectWriteTerminalRenderer::createRenderTarget() {
                     static_cast<UINT32>(clientArea.right - clientArea.left),
                     static_cast<UINT32>(clientArea.bottom - clientArea.top))),
             renderTarget_.GetAddressOf()),
-        "DropCode Native: failed to create Direct2D render target");
+        "DropCode: failed to create Direct2D render target");
     requireSucceeded(
         renderTarget_->CreateSolidColorBrush(
             D2D1::ColorF(D2D1::ColorF::White),
             brush_.GetAddressOf()),
-        "DropCode Native: failed to create Direct2D brush");
+        "DropCode: failed to create Direct2D brush");
 }
 
 D2D1_COLOR_F DirectWriteTerminalRenderer::convertColor(
