@@ -13,6 +13,9 @@ apps/windows/dist-electron/
 apps/windows/release/
 apps/windows/out/
 
+# Native Windows build output
+apps/windows-native/out/
+
 # Local dependency installs before platform separation
 node_modules/
 

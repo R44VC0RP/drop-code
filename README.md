@@ -5,10 +5,8 @@ applications.
 
 ## Applications
 
-- [`apps/macos`](apps/macos) is the native macOS application built with Swift
-  and `libghostty-spm`.
-- [`apps/windows`](apps/windows) is the Windows application built with Electron,
-  ConPTY, and the Ghostty WebAssembly terminal adapter.
+- [`apps/macos`](apps/macos) is the native macOS application built with Swift and `libghostty-spm`.
+- [`apps/windows`](apps/windows-native) is the Windows application built with Win32 and `libghostty-vt`.
 
 Each application owns its own dependencies, build commands, tests, packaging,
 and release artifacts. Run its commands from its application directory.
@@ -25,7 +23,6 @@ cd apps/macos
 Build the Windows application on Windows:
 
 ```powershell
-cd apps/windows
-npm install
-npm run start
+cd apps/windows-native
+./scripts/build.ps1
 ```
