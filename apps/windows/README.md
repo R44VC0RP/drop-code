@@ -81,7 +81,8 @@ Launcher command and hotkey can also be changed from the tray icon menu.
 The hotkey dialog records the shortcut as it is pressed, rather than requiring
 the shortcut to be typed. Launcher changes restart the shell, while valid
 hotkey changes take effect immediately. Leave the launcher command empty to
-open only the configured shell.
+open only the configured shell. Tap the global shortcut to toggle the panel,
+or hold it to show the panel only until the shortcut is released.
 
 Ghostty is pinned in `CMakeLists.txt` because `libghostty-vt` does not yet have
 a stable API release. Review its C API changes before updating that commit. The

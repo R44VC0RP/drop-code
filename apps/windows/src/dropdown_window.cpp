@@ -30,7 +30,10 @@ constexpr UINT notificationMessage = WM_APP + 4;
 constexpr UINT sessionExitedMessage = WM_APP + 5;
 constexpr UINT_PTR slideAnimationTimerId = 2;
 constexpr UINT_PTR sessionRestartTimerId = 3;
+constexpr UINT_PTR hotkeyReleaseTimerId = 4;
 constexpr UINT slideAnimationIntervalMs = 10;
+constexpr UINT hotkeyReleasePollIntervalMs = 10;
+constexpr ULONGLONG hotkeyHoldThresholdMs = 250;
 constexpr UINT initialSessionRestartDelayMs = 250;
 constexpr std::uint32_t maximumAutomaticRestarts = 6;
 constexpr int trayMenuShowHide = 1;
@@ -373,7 +376,7 @@ DropDownWindow::DropDownWindow(HINSTANCE instance)
     if (RegisterHotKey(
             window_,
             toggleHotkeyId,
-            settings_.toggleHotkey().modifiers,
+            settings_.toggleHotkey().modifiers | MOD_NOREPEAT,
             settings_.toggleHotkey().virtualKey) == 0) {
         DestroyWindow(window_);
         window_ = nullptr;
@@ -739,7 +742,7 @@ void DropDownWindow::configureToggleHotkey() {
         RegisterHotKey(
             window_,
             toggleHotkeyId,
-            previousHotkey.modifiers,
+            previousHotkey.modifiers | MOD_NOREPEAT,
             previousHotkey.virtualKey);
         return;
     }
@@ -755,7 +758,7 @@ void DropDownWindow::configureToggleHotkey() {
         RegisterHotKey(
             window_,
             toggleHotkeyId,
-            previousHotkey.modifiers,
+            previousHotkey.modifiers | MOD_NOREPEAT,
             previousHotkey.virtualKey);
         return;
     }
@@ -763,12 +766,12 @@ void DropDownWindow::configureToggleHotkey() {
     if (RegisterHotKey(
             window_,
             toggleHotkeyId,
-            hotkey->modifiers,
+            hotkey->modifiers | MOD_NOREPEAT,
             hotkey->virtualKey) == 0) {
         RegisterHotKey(
             window_,
             toggleHotkeyId,
-            previousHotkey.modifiers,
+            previousHotkey.modifiers | MOD_NOREPEAT,
             previousHotkey.virtualKey);
         MessageBoxW(
             window_,
@@ -838,6 +841,7 @@ void DropDownWindow::quitApplication() {
 
 DropDownWindow::~DropDownWindow() {
     KillTimer(window_, slideAnimationTimerId);
+    KillTimer(window_, hotkeyReleaseTimerId);
     removeTrayIcon();
     KillTimer(window_, sessionRestartTimerId);
     stopSession();
@@ -953,7 +957,7 @@ LRESULT DropDownWindow::handleMessageInner(
         break;
     case WM_HOTKEY:
         if (wParam == toggleHotkeyId) {
-            toggleVisibility();
+            beginHotkeyGesture();
             return 0;
         }
         break;
@@ -1220,6 +1224,10 @@ LRESULT DropDownWindow::handleMessageInner(
         }
         return 0;
     case WM_TIMER:
+        if (wParam == hotkeyReleaseTimerId) {
+            if (!isToggleHotkeyPressed()) finishHotkeyGesture();
+            return 0;
+        }
         if (wParam == slideAnimationTimerId) {
             stepSlideAnimation();
             return 0;
@@ -1396,6 +1404,59 @@ void DropDownWindow::toggleVisibility() {
     } else {
         showOnActiveMonitor();
     }
+}
+
+void DropDownWindow::beginHotkeyGesture() {
+    if (hotkeyGestureActive_) return;
+
+    hotkeyGestureActive_ = true;
+    hotkeyGestureStartedVisible_ = IsWindowVisible(window_) != FALSE;
+    hotkeyPressedTick_ = GetTickCount64();
+    if (!hotkeyGestureStartedVisible_) showOnActiveMonitor();
+
+    if (SetTimer(
+            window_,
+            hotkeyReleaseTimerId,
+            hotkeyReleasePollIntervalMs,
+            nullptr) == 0) {
+        hotkeyGestureActive_ = false;
+        if (hotkeyGestureStartedVisible_) hideAndRestoreFocus();
+    }
+}
+
+void DropDownWindow::finishHotkeyGesture() {
+    KillTimer(window_, hotkeyReleaseTimerId);
+    if (!hotkeyGestureActive_) return;
+
+    const bool held = GetTickCount64() - hotkeyPressedTick_ >=
+        hotkeyHoldThresholdMs;
+    hotkeyGestureActive_ = false;
+    if (held || hotkeyGestureStartedVisible_) hideAndRestoreFocus();
+}
+
+bool DropDownWindow::isToggleHotkeyPressed() const {
+    const GlobalHotkey& hotkey = settings_.toggleHotkey();
+    if ((GetAsyncKeyState(static_cast<int>(hotkey.virtualKey)) & 0x8000) == 0) {
+        return false;
+    }
+    if ((hotkey.modifiers & MOD_CONTROL) != 0 &&
+        (GetAsyncKeyState(VK_CONTROL) & 0x8000) == 0) {
+        return false;
+    }
+    if ((hotkey.modifiers & MOD_ALT) != 0 &&
+        (GetAsyncKeyState(VK_MENU) & 0x8000) == 0) {
+        return false;
+    }
+    if ((hotkey.modifiers & MOD_SHIFT) != 0 &&
+        (GetAsyncKeyState(VK_SHIFT) & 0x8000) == 0) {
+        return false;
+    }
+    if ((hotkey.modifiers & MOD_WIN) != 0 &&
+        (GetAsyncKeyState(VK_LWIN) & 0x8000) == 0 &&
+        (GetAsyncKeyState(VK_RWIN) & 0x8000) == 0) {
+        return false;
+    }
+    return true;
 }
 
 void DropDownWindow::showOnActiveMonitor() {

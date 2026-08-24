@@ -39,6 +39,9 @@ private:
     void applyCenteredResize(WPARAM sizingEdge, LPARAM proposedRect);
     void savePanelSize();
     void toggleVisibility();
+    void beginHotkeyGesture();
+    void finishHotkeyGesture();
+    [[nodiscard]] bool isToggleHotkeyPressed() const;
     void showOnActiveMonitor();
     void hideAndRestoreFocus();
     void stepSlideAnimation();
@@ -123,8 +126,11 @@ private:
     std::uint32_t sessionGeneration_ = 0;
     std::uint32_t automaticRestartCount_ = 0;
     ULONGLONG sessionStartedTick_ = 0;
+    ULONGLONG hotkeyPressedTick_ = 0;
     bool suppressNextChar_ = false;
     bool forceRepaintOnShow_ = false;
+    bool hotkeyGestureActive_ = false;
+    bool hotkeyGestureStartedVisible_ = false;
     std::optional<TerminalRenderFrame> lastFrame_;
     std::atomic<bool> repaintScheduled_{false};
 };
