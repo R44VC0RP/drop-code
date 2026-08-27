@@ -8,7 +8,10 @@ enum TabShortcut {
     case next
 
     init?(event: NSEvent) {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let shortcutModifiers: NSEvent.ModifierFlags = [
+            .command, .shift, .option, .control,
+        ]
+        let flags = event.modifierFlags.intersection(shortcutModifiers)
         guard let key = event.charactersIgnoringModifiers?.lowercased() else {
             return nil
         }

@@ -616,13 +616,15 @@ final class DropPanelController: NSObject {
                   let index = self.sessions.firstIndex(where: { $0 === session })
             else { return }
             let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-            self.sessions[index].title = trimmed.isEmpty ? "Shell" : trimmed
+            let resolvedTitle = trimmed.isEmpty ? "Shell" : trimmed
+            guard self.sessions[index].title != resolvedTitle else { return }
+            self.sessions[index].title = resolvedTitle
             self.syncTabBar()
         }
-        session.bridge.onDesktopNotification = { [weak self] title, body in
-            guard let self, self.desktopNotificationsEnabled else { return }
+        session.bridge.onDesktopNotification = { [weak self, weak session] title, body in
+            guard let self, let session, self.desktopNotificationsEnabled else { return }
             self.notificationController?.send(
-                title: title.isEmpty ? self.panel.title : title,
+                title: title.isEmpty ? session.title : title,
                 body: body
             )
         }
@@ -644,6 +646,7 @@ final class DropPanelController: NSObject {
 
     private func syncTabBar() {
         let showBar = sessions.count > 1
+        let layoutChanged = tabBar.isHidden == showBar
         tabBar.isHidden = !showBar
         contentTopToContainerConstraint?.isActive = !showBar
         contentTopToTabBarConstraint?.isActive = showBar
@@ -651,8 +654,10 @@ final class DropPanelController: NSObject {
         if let active = activeSession {
             panel.title = active.title
         }
-        DispatchQueue.main.async { [weak self] in
-            self?.sessions.forEach { $0.view.fitToSize() }
+        if layoutChanged {
+            DispatchQueue.main.async { [weak self] in
+                self?.sessions.forEach { $0.view.fitToSize() }
+            }
         }
     }
 
@@ -664,12 +669,16 @@ final class DropPanelController: NSObject {
         let fresh = makeSession()
         fresh.view.isHidden = true
         sessions.append(fresh)
+        syncSessionVisibility()
         syncTabBar()
 
         DispatchQueue.main.async { [weak self, weak fresh] in
             guard let self, let fresh else { return }
             fresh.view.fitToSize()
-            fresh.view.setSurfaceVisible(self.isVisible && self.sessions.first === fresh)
+            self.syncSessionVisibility()
+            if self.isVisible {
+                self.focusTerminal()
+            }
         }
     }
 
