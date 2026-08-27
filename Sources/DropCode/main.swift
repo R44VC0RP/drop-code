@@ -167,7 +167,13 @@ final class DropPanelController: NSObject {
         guard Bundle.main.bundleIdentifier != nil else { return nil }
         return DesktopNotificationController()
     }()
-    private var terminalView: TerminalView?
+    private let tabBar = TabBarView()
+    private let tabContentArea = NSView()
+    private var sessions: [TerminalSession] = []
+    private var activeTabIndex = 0
+    private var keyDownMonitor: Any?
+    private var contentTopToTabBarConstraint: NSLayoutConstraint?
+    private var contentTopToContainerConstraint: NSLayoutConstraint?
     private var previousApplication: NSRunningApplication?
     private var animationGeneration = 0
     private(set) var isVisible = false
@@ -251,8 +257,20 @@ final class DropPanelController: NSObject {
         clipView.addSubview(terminalContainer)
         panel.contentView = clipView
 
+        installTabLayout()
+
         if notificationsEnabled {
             notificationController?.requestAuthorization()
+        }
+
+        keyDownMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: .keyDown
+        ) { [weak self] event in
+            guard let self else { return event }
+            let consumes = MainActor.assumeIsolated {
+                self.handlePanelKeyDown(event)
+            }
+            return consumes ? nil : event
         }
 
         rebuildTerminal()
@@ -377,7 +395,7 @@ final class DropPanelController: NSObject {
             panel.setFrame(frame, display: false)
             clipView.layoutSubtreeIfNeeded()
             terminalContainer.frame = hiddenContentFrame
-            terminalView?.setSurfaceVisible(true)
+            syncSessionVisibility()
             panel.orderFrontRegardless()
             panel.makeKey()
             NSApp.activate(ignoringOtherApps: true)
@@ -405,7 +423,7 @@ final class DropPanelController: NSObject {
                 else { return }
 
                 self.panel.orderOut(nil)
-                self.terminalView?.setSurfaceVisible(false)
+                self.sessions.forEach { $0.view.setSurfaceVisible(false) }
                 self.previousApplication?.activate(options: [.activateIgnoringOtherApps])
                 self.previousApplication = nil
             }
@@ -450,15 +468,115 @@ final class DropPanelController: NSObject {
         panel.setFrame(frame, display: isVisible)
         clipView.layoutSubtreeIfNeeded()
         terminalContainer.frame = isVisible ? clipView.bounds : hiddenContentFrame
-        terminalView?.fitToSize()
+        sessions.forEach { $0.view.fitToSize() }
     }
 
-    private func rebuildTerminal() {
-        terminalView?.removeFromSuperview()
+    private func installTabLayout() {
+        tabBar.delegate = self
+        tabBar.translatesAutoresizingMaskIntoConstraints = false
+        tabContentArea.translatesAutoresizingMaskIntoConstraints = false
+        terminalContainer.addSubview(tabBar)
+        terminalContainer.addSubview(tabContentArea)
 
-        let terminal = TerminalView(frame: terminalContainer.bounds)
-        terminal.autoresizingMask = [.width, .height]
-        terminal.delegate = self
+        let topToBar = tabContentArea.topAnchor.constraint(
+            equalTo: tabBar.bottomAnchor
+        )
+        let topToContainer = tabContentArea.topAnchor.constraint(
+            equalTo: terminalContainer.topAnchor
+        )
+        contentTopToTabBarConstraint = topToBar
+        contentTopToContainerConstraint = topToContainer
+
+        NSLayoutConstraint.activate([
+            tabBar.topAnchor.constraint(equalTo: terminalContainer.topAnchor),
+            tabBar.leadingAnchor.constraint(
+                equalTo: terminalContainer.leadingAnchor
+            ),
+            tabBar.trailingAnchor.constraint(
+                equalTo: terminalContainer.trailingAnchor
+            ),
+            tabBar.heightAnchor.constraint(equalToConstant: 30),
+            tabContentArea.leadingAnchor.constraint(
+                equalTo: terminalContainer.leadingAnchor
+            ),
+            tabContentArea.trailingAnchor.constraint(
+                equalTo: terminalContainer.trailingAnchor
+            ),
+            tabContentArea.bottomAnchor.constraint(
+                equalTo: terminalContainer.bottomAnchor
+            ),
+            topToContainer,
+        ])
+    }
+
+    private var activeSession: TerminalSession? {
+        sessions.indices.contains(activeTabIndex) ? sessions[activeTabIndex] : nil
+    }
+
+    func addTab() {
+        let session = makeSession()
+        session.view.isHidden = true
+        sessions.append(session)
+        selectTab(at: sessions.count - 1)
+    }
+
+    private func selectTab(at index: Int) {
+        guard sessions.indices.contains(index) else { return }
+        activeTabIndex = index
+        syncSessionVisibility()
+        syncTabBar()
+        if isVisible {
+            focusTerminal()
+        }
+    }
+
+    private func cycleTab(_ direction: Int) {
+        guard sessions.count > 1 else { return }
+        let next = (activeTabIndex + direction + sessions.count) % sessions.count
+        selectTab(at: next)
+    }
+
+    private func closeTab(at index: Int) {
+        guard sessions.indices.contains(index) else { return }
+        detach(sessions.remove(at: index))
+
+        if sessions.isEmpty {
+            // Last tab closed: dismiss the panel and have a fresh session
+            // ready for the next toggle.
+            let fresh = makeSession()
+            fresh.view.isHidden = true
+            sessions.append(fresh)
+            activeTabIndex = 0
+            syncTabBar()
+            if isVisible {
+                setVisible(false)
+            }
+            return
+        }
+
+        if index <= activeTabIndex {
+            activeTabIndex -= 1
+        }
+        activeTabIndex = min(max(activeTabIndex, 0), sessions.count - 1)
+        selectTab(at: activeTabIndex)
+    }
+
+    private func makeSession() -> TerminalSession {
+        let bridge = SessionEventBridge()
+        let terminal = makeTerminalView(delegate: bridge)
+        installTerminalView(terminal)
+
+        let session = TerminalSession(view: terminal, bridge: bridge)
+        bindEvents(for: session)
+        return session
+    }
+
+    private func makeTerminalView(
+        delegate: SessionEventBridge
+    ) -> TerminalView {
+        let terminal = TerminalView(frame: tabContentArea.bounds)
+        terminal.translatesAutoresizingMaskIntoConstraints = false
+        terminal.delegate = delegate
         terminal.configuration = TerminalSurfaceOptions(
             backend: .exec,
             fontSize: 14,
@@ -473,19 +591,114 @@ final class DropPanelController: NSObject {
             resizeThrottleMilliseconds: 16
         )
         terminal.controller = terminalController
-        terminalContainer.addSubview(terminal)
-        terminalView = terminal
+        return terminal
+    }
 
-        DispatchQueue.main.async { [weak self, weak terminal] in
-            guard let self, let terminal else { return }
-            terminal.fitToSize()
-            terminal.setSurfaceVisible(self.isVisible)
+    private func installTerminalView(_ terminal: TerminalView) {
+        tabContentArea.addSubview(terminal)
+        NSLayoutConstraint.activate([
+            terminal.topAnchor.constraint(equalTo: tabContentArea.topAnchor),
+            terminal.leadingAnchor.constraint(
+                equalTo: tabContentArea.leadingAnchor
+            ),
+            terminal.trailingAnchor.constraint(
+                equalTo: tabContentArea.trailingAnchor
+            ),
+            terminal.bottomAnchor.constraint(
+                equalTo: tabContentArea.bottomAnchor
+            ),
+        ])
+    }
+
+    private func bindEvents(for session: TerminalSession) {
+        session.bridge.onTitleChange = { [weak self, weak session] title in
+            guard let self, let session,
+                  let index = self.sessions.firstIndex(where: { $0 === session })
+            else { return }
+            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            self.sessions[index].title = trimmed.isEmpty ? "Shell" : trimmed
+            self.syncTabBar()
+        }
+        session.bridge.onDesktopNotification = { [weak self] title, body in
+            guard let self, self.desktopNotificationsEnabled else { return }
+            self.notificationController?.send(
+                title: title.isEmpty ? self.panel.title : title,
+                body: body
+            )
         }
     }
 
+    private func detach(_ session: TerminalSession) {
+        session.bridge.onTitleChange = nil
+        session.bridge.onDesktopNotification = nil
+        session.view.removeFromSuperview()
+    }
+
+    private func syncSessionVisibility() {
+        for (index, session) in sessions.enumerated() {
+            let isActive = index == activeTabIndex
+            session.view.isHidden = !isActive
+            session.view.setSurfaceVisible(isActive && isVisible)
+        }
+    }
+
+    private func syncTabBar() {
+        let showBar = sessions.count > 1
+        tabBar.isHidden = !showBar
+        contentTopToContainerConstraint?.isActive = !showBar
+        contentTopToTabBarConstraint?.isActive = showBar
+        tabBar.reload(titles: sessions.map(\.title), activeIndex: activeTabIndex)
+        if let active = activeSession {
+            panel.title = active.title
+        }
+        DispatchQueue.main.async { [weak self] in
+            self?.sessions.forEach { $0.view.fitToSize() }
+        }
+    }
+
+    private func rebuildTerminal() {
+        sessions.forEach(detach)
+        sessions = []
+        activeTabIndex = 0
+
+        let fresh = makeSession()
+        fresh.view.isHidden = true
+        sessions.append(fresh)
+        syncTabBar()
+
+        DispatchQueue.main.async { [weak self, weak fresh] in
+            guard let self, let fresh else { return }
+            fresh.view.fitToSize()
+            fresh.view.setSurfaceVisible(self.isVisible && self.sessions.first === fresh)
+        }
+    }
+
+    /// Intercepts tab shortcuts while the drop-down is key; everything else
+    /// passes through to the terminal untouched.
+    private func handlePanelKeyDown(_ event: NSEvent) -> Bool {
+        guard panel.isKeyWindow else { return false }
+        guard let shortcut = TabShortcut(event: event) else { return false }
+
+        switch shortcut {
+        case .new:
+            addTab()
+        case .close:
+            closeTab(at: activeTabIndex)
+        case let .select(index):
+            selectTab(at: index)
+        case .previous:
+            cycleTab(-1)
+        case .next:
+            cycleTab(1)
+        }
+        return true
+    }
+
     private func focusTerminal() {
-        guard let terminalView else { return }
-        panel.makeFirstResponder(terminalView)
+        guard let view = activeSession?.view,
+              !view.isHidden
+        else { return }
+        _ = panel.makeFirstResponder(view)
     }
 
     private var targetScreen: NSScreen {
@@ -613,20 +826,17 @@ final class DropPanelController: NSObject {
     }
 }
 
-extension DropPanelController:
-    TerminalSurfaceTitleDelegate,
-    TerminalSurfaceDesktopNotificationDelegate
-{
-    func terminalDidChangeTitle(_ title: String) {
-        panel.title = title
+extension DropPanelController: TabBarViewDelegate {
+    func tabBarDidSelectTab(at index: Int) {
+        selectTab(at: index)
     }
 
-    func terminalDidRequestDesktopNotification(title: String, body: String) {
-        guard desktopNotificationsEnabled else { return }
-        notificationController?.send(
-            title: title.isEmpty ? panel.title : title,
-            body: body
-        )
+    func tabBarDidCloseTab(at index: Int) {
+        closeTab(at: index)
+    }
+
+    func tabBarDidRequestNewTab() {
+        addTab()
     }
 }
 
@@ -1091,6 +1301,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelController?.restartOpenCode()
     }
 
+    @objc private func newTab() {
+        panelController?.addTab()
+    }
+
     @objc private func showSettings() {
         settingsWindowController?.showSettings()
     }
@@ -1108,6 +1322,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let menu = NSMenu()
         menu.addItem(menuItem(title: "Toggle DropCode", action: #selector(togglePanel)))
+        menu.addItem(menuItem(title: "New Tab", action: #selector(newTab), key: "t"))
         menu.addItem(menuItem(title: "Restart OpenCode", action: #selector(restartOpenCode)))
         menu.addItem(
             menuItem(

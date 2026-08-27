@@ -11,6 +11,9 @@ Ghostty.app is not required.
 - Tap `Control+Command` to toggle the panel.
 - Hold `Control+Command` to show it until you release the keys.
 - Launch OpenCode, Codex, Claude, or any custom shell command.
+- Open tabs with `⌘T` and close them with `⌘W`.
+- Switch tabs from the tab bar, with `⌘1`–`⌘9`, or `⌘⇧[` / `⌘⇧]`.
+- Closing the last tab hides the panel and prepares a fresh session for next time.
 - Adjust panel height, centered width, and window opacity from settings.
 - Forward terminal completion requests to macOS desktop notifications.
 - Keep the colors and theme configured by the launched CLI.
